@@ -1,6 +1,7 @@
 const users = require("../Models/userSchema")
 const bcrypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
+const jwt = require('jsonwebtoken');
+const messageSchema = require("../Models/messageSchema");
 exports.signUpUserController = async (req, res) => {
     console.log("Inside signUpUserController");
 
@@ -51,7 +52,7 @@ exports.logInUserController = async (req, res) => {
             console.log(decodePassword);
 
             if (decodePassword) {
-                const CreateToken = jwt.sign({ email }, process.env.JWT_SECRET_KEY)
+                const CreateToken = jwt.sign({ email, id:existingUser._id }, process.env.JWT_SECRET_KEY)
                 res.status(200).json({ user: existingUser, token: CreateToken })
             }
             else {
@@ -66,3 +67,42 @@ exports.logInUserController = async (req, res) => {
     }
 
 }
+
+exports.getAllUsersForSidebarController = async (req, res) => {
+  try {
+    const loggedInUserId = req.user.id;
+    const email = req.payload
+    // 1️⃣ Get all users except logged-in user
+    const allUsers = await users
+      .find({email: { $ne: email } })
+      .select("-password");
+
+    // 2️⃣ Add unseen message info for each user
+    const usersWithUnseen = await Promise.all(
+      allUsers.map(async (user) => {
+        const unseenCount = await messageSchema.countDocuments({
+          senderId: user._id,
+          receiverId: loggedInUserId,
+          status: { $ne: "seen" },
+        });
+
+        return {
+          ...user.toObject(),
+          unseen: unseenCount > 0,
+          unseenCount,
+        };
+      })
+    );
+
+    res.status(200).json({
+      success: true,
+      users: usersWithUnseen,
+    });
+  } catch (error) {
+    console.error("Sidebar user error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to load sidebar users",
+    });
+  }
+};
