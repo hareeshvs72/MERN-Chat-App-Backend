@@ -7,10 +7,14 @@ exports.sendMessageController = async (req, res) => {
     
   try {
     const senderId = req.user   ;
-    console.log(senderId);
+    // console.log(senderId);
+    console.log(req.body);
     
-    const { receiverId, text, image } = req.body;
-
+    
+    const { receiverId, text ,image } = req.body;
+    // const {image} = req.file
+  console.log("receiverId",receiverId);
+  
     if (!text && !image) {
       return res.status(400).json({ message: "Message content required" });
     }

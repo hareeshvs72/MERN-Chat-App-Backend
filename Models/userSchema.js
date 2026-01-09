@@ -1,31 +1,33 @@
-const mongoose =  require('mongoose')
+const mongoose = require('mongoose')
 
-const userSchema =  new mongoose.Schema({
-    username:{
-        type:String,
-        required:true
+const userSchema = new mongoose.Schema({
+    username: {
+        type: String,
+        required: true
     },
-    email:{
-        type:String,
-        required:true,
+    email: {
+        type: String,
+        required: true,
         unique: true
     },
-        password:{
-        type:String,
-        required:true,
-        
+    password: {
+        type: String,
+        required: true,
+
     },
-        bio:{
-        type:String,
-        
+    bio: {
+        type: String,
+        default: ""
+
     },
-        profilepic:{
-        type:String,
-       
+    profilepic: {
+        type: String,
+        default: ""
+
     }
 
-},{timestamps:true})
+}, { timestamps: true })
 
 
-const users = mongoose.model('users',userSchema)
+const users = mongoose.model('users', userSchema)
 module.exports = users
