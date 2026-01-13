@@ -69,17 +69,32 @@ exports.logInUserController = async (req, res) => {
 }
 
 exports.getAllUsersForSidebarController = async (req, res) => {
+  console.log("inside getAllUsersForSidebarController");
+  
   try {
-    const loggedInUserId = req.user.id;
-    const email = req.payload
+    const loggedInUserId = req.user;
+    const email = req.payload;
+
     // 1️⃣ Get all users except logged-in user
     const allUsers = await users
-      .find({email: { $ne: email } })
+      .find({ email: { $ne: email } })
       .select("-password");
 
-    // 2️⃣ Add unseen message info for each user
-    const usersWithUnseen = await Promise.all(
+    // 2️⃣ Add last message + unseen count
+    const usersWithChatInfo = await Promise.all(
       allUsers.map(async (user) => {
+
+        // 🔹 Last message between logged-in user & this user
+        const lastMessage = await messageSchema
+          .findOne({
+            $or: [
+              { senderId: loggedInUserId, receiverId: user._id },
+              { senderId: user._id, receiverId: loggedInUserId },
+            ],
+          })
+          .sort({ createdAt: -1 });
+
+        // 🔹 Unseen message count
         const unseenCount = await messageSchema.countDocuments({
           senderId: user._id,
           receiverId: loggedInUserId,
@@ -88,6 +103,13 @@ exports.getAllUsersForSidebarController = async (req, res) => {
 
         return {
           ...user.toObject(),
+
+          // last message preview
+          lastMessage: lastMessage?.text || "",
+          lastMessageType: lastMessage?.image ? "image" : "text",
+          lastMessageTime: lastMessage?.createdAt || null,
+
+          // unseen info
           unseen: unseenCount > 0,
           unseenCount,
         };
@@ -96,7 +118,7 @@ exports.getAllUsersForSidebarController = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      users: usersWithUnseen,
+      users: usersWithChatInfo,
     });
   } catch (error) {
     console.error("Sidebar user error:", error);
