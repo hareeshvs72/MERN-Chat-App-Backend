@@ -2,6 +2,7 @@ const users = require("../Models/userSchema")
 const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken');
 const messageSchema = require("../Models/messageSchema");
+const cloudinary = require("../utilis/cloudinary");
 exports.signUpUserController = async (req, res) => {
     console.log("Inside signUpUserController");
 
@@ -125,6 +126,55 @@ exports.getAllUsersForSidebarController = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to load sidebar users",
+    });
+  }
+};
+
+
+exports.updateProfileController = async (req, res) => {
+  console.log("inside updateProfileController");
+  
+  try {
+    const userId = req.user; // from JWT middleware
+    const { username, bio } = req.body;
+
+    let updatedData = {};
+
+    /* ========== TEXT FIELDS ========== */
+    if (username) updatedData.username = username;
+    if (bio) updatedData.bio = bio;
+
+    /* ========== IMAGE UPLOAD ========== */
+    if (req.file) {
+      const result = await cloudinary.uploader.upload(req.file.path, {
+        folder: "profile_pictures",
+      });
+
+      updatedData.profilepic = result.secure_url;
+    }
+
+    /* ========== UPDATE USER ========== */
+    const updatedUser = await users.findByIdAndUpdate(
+      userId,
+      { $set: updatedData },
+      { new: true, select: "-password" }
+    );
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      user: updatedUser,
+    });
+
+  } catch (error) {
+    console.error("Update profile error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update profile",
     });
   }
 };

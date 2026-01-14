@@ -13,6 +13,8 @@ router.post('/logIn-user',userController.logInUserController)
 router.get("/sidebar", jwtMiddleWare,userController.getAllUsersForSidebarController);
 
 router.post("/send", jwtMiddleWare,upload.single("image"), messageController.sendMessageController);
+router.put("/update-profile",jwtMiddleWare,upload.single("profilepic"),userController.updateProfileController
+);
 
 // Get messages between two users
 router.get("/:receiverId", jwtMiddleWare,messageController.getMessagesController);

@@ -1,6 +1,7 @@
 const messageSchema = require("../Models/messageSchema");
 const messages = require("../Models/messageSchema");
-
+const cloudinary = require("../utilis/cloudinary")
+const { io, onlineUsers } = require("../index");
 
 exports.sendMessageController = async (req, res) => {
     console.log("inside sendMessageController");
@@ -11,14 +12,18 @@ exports.sendMessageController = async (req, res) => {
     console.log(req.body);
     
     
-    const { receiverId, text ,image } = req.body;
-    // const {image} = req.file
+    const { receiverId, text  } = req.body;
+ let image = req.file ? req.file.path : null;
   console.log("receiverId",receiverId);
   
     if (!text && !image) {
       return res.status(400).json({ message: "Message content required" });
     }
-
+  if(image){
+    const result = await cloudinary.uploader.upload(image)
+    console.log(result.secure_url);
+     image = result.secure_url
+  }
     const newMessage = await messages.create({
       senderId,
       receiverId,
@@ -26,6 +31,7 @@ exports.sendMessageController = async (req, res) => {
       image,
       status: "sent",
     });
+  
 
     res.status(201).json({
       success: true,
@@ -80,6 +86,17 @@ exports.markMessagesAsSeenController = async (req, res) => {
       },
       { status: "seen" }
     );
+    const senderSockets = onlineUsers.get(senderId);
+
+if (senderSockets) {
+  senderSockets.forEach((socketId) => {
+    io.to(socketId).emit("messagesSeen", {
+      senderId,
+      receiverId,
+    });
+  });
+}
+
 
     res.status(200).json({ success: true });
   } catch (error) {

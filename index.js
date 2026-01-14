@@ -10,6 +10,7 @@ const router = require("./Routers/router");
 const app = express();
 const server = http.createServer(app);
 
+/* ================= SOCKET SETUP ================= */
 const io = new Server(server, {
   cors: {
     origin: "*",
@@ -25,7 +26,7 @@ const onlineUsers = new Map();
 io.on("connection", (socket) => {
   console.log("🟢 Socket connected:", socket.id);
 
-  /* ================= USER ONLINE ================= */
+  /* ========== USER ONLINE ========== */
   socket.on("userOnline", (userId) => {
     if (!onlineUsers.has(userId)) {
       onlineUsers.set(userId, new Set());
@@ -35,15 +36,16 @@ io.on("connection", (socket) => {
 
     console.log("🟢 Online users:", Array.from(onlineUsers.keys()));
 
+    // send online users list
     io.emit("onlineUsers", Array.from(onlineUsers.keys()));
   });
 
-  /* ================= SEND MESSAGE ================= */
+  /* ========== SEND MESSAGE ========== */
   socket.on("sendMessage", (message) => {
     const receiverSockets = onlineUsers.get(message.receiverId);
     const senderSockets = onlineUsers.get(message.senderId);
 
-    // 🔹 receiver gets message + unseen
+    // 🔹 send message to receiver
     if (receiverSockets) {
       receiverSockets.forEach((sockId) => {
         io.to(sockId).emit("receiveMessage", message);
@@ -55,7 +57,7 @@ io.on("connection", (socket) => {
       });
     }
 
-    // 🔹 sender gets sidebar update ONLY (no unseen)
+    // 🔹 update sender sidebar only
     if (senderSockets) {
       senderSockets.forEach((sockId) => {
         io.to(sockId).emit("sidebarUpdate", {
@@ -67,14 +69,13 @@ io.on("connection", (socket) => {
     }
   });
 
-  /* ================= DISCONNECT ================= */
+  /* ========== DISCONNECT ========== */
   socket.on("disconnect", () => {
     console.log("🔴 Socket disconnected:", socket.id);
 
     for (const [userId, sockets] of onlineUsers.entries()) {
       sockets.delete(socket.id);
 
-      // remove user if no sockets left
       if (sockets.size === 0) {
         onlineUsers.delete(userId);
       }
@@ -88,6 +89,13 @@ io.on("connection", (socket) => {
 /* ================= EXPRESS ================= */
 app.use(cors());
 app.use(express.json());
+
+// 🔥 attach io to req for controllers
+app.use((req, res, next) => {
+  req.io = io;
+  next();
+});
+
 app.use(router);
 
 const PORT = 3000;
@@ -98,3 +106,9 @@ server.listen(PORT, () => {
 app.get("/", (req, res) => {
   res.send("<h1>Server is running</h1>");
 });
+
+/* ================= EXPORTS ================= */
+module.exports = {
+  io,
+  onlineUsers,
+};
