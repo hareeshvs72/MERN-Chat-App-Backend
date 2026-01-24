@@ -13,7 +13,8 @@ const server = http.createServer(app);
 /* ================= SOCKET SETUP ================= */
 const io = new Server(server, {
   cors: {
-    origin: "*",
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST"],
   },
 });
 
@@ -34,10 +35,9 @@ io.on("connection", (socket) => {
 
     onlineUsers.get(userId).add(socket.id);
 
-    console.log("🟢 Online users:", Array.from(onlineUsers.keys()));
+    console.log("🟢 Online users:", [...onlineUsers.keys()]);
 
-    // send online users list
-    io.emit("onlineUsers", Array.from(onlineUsers.keys()));
+    io.emit("onlineUsers", [...onlineUsers.keys()]);
   });
 
   /* ========== SEND MESSAGE ========== */
@@ -45,7 +45,7 @@ io.on("connection", (socket) => {
     const receiverSockets = onlineUsers.get(message.receiverId);
     const senderSockets = onlineUsers.get(message.senderId);
 
-    // 🔹 send message to receiver
+    // send message to receiver
     if (receiverSockets) {
       receiverSockets.forEach((sockId) => {
         io.to(sockId).emit("receiveMessage", message);
@@ -57,7 +57,7 @@ io.on("connection", (socket) => {
       });
     }
 
-    // 🔹 update sender sidebar only
+    // update sender sidebar
     if (senderSockets) {
       senderSockets.forEach((sockId) => {
         io.to(sockId).emit("sidebarUpdate", {
@@ -75,14 +75,13 @@ io.on("connection", (socket) => {
 
     for (const [userId, sockets] of onlineUsers.entries()) {
       sockets.delete(socket.id);
-
       if (sockets.size === 0) {
         onlineUsers.delete(userId);
       }
     }
 
-    console.log("🟢 Remaining online users:", Array.from(onlineUsers.keys()));
-    io.emit("onlineUsers", Array.from(onlineUsers.keys()));
+    console.log("🟢 Remaining online users:", [...onlineUsers.keys()]);
+    io.emit("onlineUsers", [...onlineUsers.keys()]);
   });
 });
 
@@ -90,9 +89,10 @@ io.on("connection", (socket) => {
 app.use(cors());
 app.use(express.json());
 
-// 🔥 attach io to req for controllers
+/* 🔥 attach io + onlineUsers to req (IMPORTANT FIX) */
 app.use((req, res, next) => {
   req.io = io;
+  req.onlineUsers = onlineUsers; // ✅ THIS FIXES YOUR ERROR
   next();
 });
 

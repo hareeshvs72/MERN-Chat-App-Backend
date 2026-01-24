@@ -72,11 +72,11 @@ exports.getMessagesController = async (req, res) => {
 };
 
 exports.markMessagesAsSeenController = async (req, res) => {
-    console.log("inside markMessagesAsSeenController");
-    
+  console.log("inside markMessagesAsSeenController");
+
   try {
-    const receiverId = req.user;
-    const { senderId } = req.params;
+    const receiverId = req.user;        // ✅ OK (userId)
+    const senderId = req.params.id;     // ✅ FIXED
 
     await messageSchema.updateMany(
       {
@@ -84,22 +84,27 @@ exports.markMessagesAsSeenController = async (req, res) => {
         receiverId,
         status: { $ne: "seen" },
       },
-      { status: "seen" }
+      {
+        $set: { status: "seen" },       // ✅ FIXED
+      }
     );
-    const senderSockets = onlineUsers.get(senderId);
 
-if (senderSockets) {
-  senderSockets.forEach((socketId) => {
-    io.to(socketId).emit("messagesSeen", {
-      senderId,
-      receiverId,
-    });
-  });
-}
+    // 🔔 notify sender in real time
+    const senderSockets = req.onlineUsers.get(senderId);
 
+    if (senderSockets) {
+      senderSockets.forEach((socketId) => {
+        req.io.to(socketId).emit("messagesSeen", {
+          senderId,
+          receiverId,
+        });
+      });
+    }
 
     res.status(200).json({ success: true });
+
   } catch (error) {
+    console.error("SEEN ERROR:", error);
     res.status(500).json({ message: "Failed to update message status" });
   }
 };
