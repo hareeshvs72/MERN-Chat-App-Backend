@@ -78,7 +78,7 @@ exports.markMessagesAsSeenController = async (req, res) => {
     const receiverId = req.user;        // ✅ OK (userId)
     const senderId = req.params.id;     // ✅ FIXED
 
-    await messageSchema.updateMany(
+   const messageUpdate = await messageSchema.updateMany(
       {
         senderId,
         receiverId,
@@ -101,7 +101,7 @@ exports.markMessagesAsSeenController = async (req, res) => {
       });
     }
 
-    res.status(200).json({ success: true });
+    res.status(200).json({ success: true ,update: messageUpdate});
 
   } catch (error) {
     console.error("SEEN ERROR:", error);
